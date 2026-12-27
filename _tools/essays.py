@@ -145,7 +145,6 @@ def import_new(data):
         page.find('.//title').text = title + ' — Mayank Agrawal'
         page.find('.//h1').text = title
         page.find('.//link[@rel="canonical"]').set('href', url)
-        page.find('.//p[@class="essay-meta"]').text = date.strftime('%B %-d, %Y')
         original = page.xpath('//footer//a[text()="Read it on Substack"]')[0]
         original.set('href', post_link(pub, slug))
         original.set('data-substack-slug', slug)
@@ -195,7 +194,8 @@ def render_discovery(posts):
         rows.append(f'        <li data-topics="{topics}"><a href="{slug}/index.html">{text}</a>'
                     f'<time datetime="{date:%Y-%m-%d}">{date:%b %-d, %Y}</time></li>')
         entries.append({'@type': 'ListItem', 'position': index + 1, 'name': title, 'url': SITE + path})
-        meta = f'<p class="essay-meta">{date:%B %-d, %Y} · {minutes} min read</p>'
+        meta = ('<p class="essay-meta"><a href="../../index.html" rel="author">Mayank Agrawal</a> '
+                f'<span><time datetime="{date:%Y-%m-%d}">{date:%B %-d, %Y}</time> · {minutes} min read</span></p>')
         source = re.sub(r'<p class="essay-meta">.*?</p>', meta, source, count=1)
         schema = json.loads(page.find('.//script').text)
         schema.update(wordCount=words, timeRequired=f'PT{minutes}M', inLanguage='en')

@@ -152,16 +152,17 @@ nav a, #contact a, .resources a, .section-heading > a {
 }
 
 .interior > .section-heading { margin: 0 0 20px; }
-.section-heading h2, .related h2 { position: relative; }
 
-.section-heading:is(:hover, :focus-within) h2::before,
-.related h2:hover::before {
+.home .section-heading h2 { position: relative; }
+
+.home .section-heading h2::before {
     content: "";
     position: absolute;
     left: -10px;
-    top: 0.25em;
-    height: 0.85em;
+    top: 50%;
+    transform: translateY(-50%);
     width: 3px;
+    height: 14px;
     background: var(--accent);
 }
 
@@ -194,10 +195,11 @@ nav a, #contact a, .resources a, .section-heading > a {
     white-space: nowrap;
 }
 
-.papers li > a, .authors .self { font-weight: 600; }
+.papers li > a { font-weight: 500; }
+.authors .self { font-weight: 600; }
 .papers li + li {
     margin-top: 18px;
-    border-top: 1px solid #ebebeb;
+    border-top: 1px solid var(--line);
     padding-top: 18px;
 }
 .paper-summary, .authors, .publication-meta { display: block; }
@@ -238,9 +240,8 @@ nav a, #contact a, .resources a, .section-heading > a {
     padding: 14px 0;
 }
 
-.archive-list li { border-bottom: 1px solid var(--line); }
-.archive-list li:last-child { border-bottom: 0; }
-.archive-list + .resources { margin-top: 0; }
+.archive-list li:not([hidden]) ~ li { border-top: 1px solid var(--line); }
+.archive-list + .resources { margin-top: 12px; }
 
 .sr-only {
     position: absolute;
@@ -251,7 +252,14 @@ nav a, #contact a, .resources a, .section-heading > a {
 }
 
 /* Reading pages keep serif prose and share the site's navigation and labels. */
-.essay-meta { margin: 8px 0 28px; }
+.essay-meta { margin: 10px 0 24px; }
+.essay-meta a { font-weight: 500; color: var(--ink); text-decoration: none; }
+.essay-meta span::before { content: " · "; }
+
+@media (max-width: 460px) {
+    .essay-meta span { display: block; margin-top: 2px; }
+    .essay-meta span::before { content: none; }
+}
 article {
     font: 400 clamp(18px, 2vw, 19px)/1.65 Charter, Georgia, serif;
     letter-spacing: normal;
@@ -314,8 +322,10 @@ summary:is(:hover, :focus-visible), .inner-nav a:hover {
 
     .home > nav a { justify-content: center; }
     .disc { min-width: 44px; justify-content: end; top: -11px; }
-    .reports li:has(.disc) { min-height: 36px; }
-    .product-links nav { margin: 8px 0; gap: 0 14px; }
+    .reports li:has(.disc) { min-height: 24px; }
+    .product-links nav { margin: 8px 0; gap: 0 10px; justify-content: space-between; }
+    #contact { display: grid; grid-template-columns: repeat(3, 1fr); }
+    #contact a { justify-content: center; }
     .archive-list li:not([hidden]) { grid-template-columns: 1fr; gap: 3px; }
     .authors a { white-space: normal; }
     .pager { gap: 0 8px; }
@@ -323,6 +333,7 @@ summary:is(:hover, :focus-visible), .inner-nav a:hover {
 }
 
 @media (max-width: 370px) {
+    .product-links nav { font-size: 12px; gap: 0 6px; }
     .home > nav {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
