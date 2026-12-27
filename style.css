@@ -121,6 +121,9 @@ nav a, #contact a, .resources a, .section-heading > a {
 .inner-nav a:first-child { margin-right: auto; }
 .inner-nav [aria-current] { color: var(--ink); font-weight: 600; }
 .interior > h1 { margin-bottom: 20px; }
+.interior > figure { margin-block: 25px; }
+.interior > figure img { display: block; width: 100%; height: auto; }
+.interior > figure figcaption { margin-top: 8px; font-size: 12px; }
 
 .home > h1, .tagline { text-align: center; }
 .home > h1 { font-size: 26px; }
@@ -205,7 +208,7 @@ nav a, #contact a, .resources a, .section-heading > a {
 .paper-summary, .authors, .publication-meta { display: block; }
 .paper-summary, .publications p { color: var(--ink); margin-top: 6px; }
 .publication-meta { margin-top: 6px; }
-.authors { margin-top: 2px; }
+.authors { margin-top: 2px; text-wrap: wrap; }
 .authors a { white-space: nowrap; }
 .publication-meta em { color: #444; }
 .publication-meta a { margin-left: 10px; }
