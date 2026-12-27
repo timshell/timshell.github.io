@@ -162,6 +162,94 @@ def import_new(data):
         print('Imported', source)
 
 
+# A post can belong to several topics. Unlisted posts still appear under "all".
+TOPICS = {
+    'taste-and-the-art-of-reframing': 'cognition science',
+    'lets-talk-about-taste': 'science cognition ai',
+    'silicon-valley-is-not-ambitious-enough': 'markets personal ai',
+    'oxford-and-the-philosopher-ceo': 'philosophy personal',
+    'the-integrity-crisis-in-online-research': 'science ai',
+    'omaha-as-judgment-day-for-agi': 'ai markets',
+    'proof-of-human-as-a-research-agenda': 'ai cognition philosophy',
+    'why-i-turned-down-a-tenure-track-professorship': 'personal science',
+    'guilty-until-proven-human': 'ai cognition',
+    'three-is-more-than-two': 'markets',
+    'the-cartel': 'markets',
+    'the-most-interesting-fund-in-the-world': 'markets',
+}
+SUBSCRIBE = 'https://mayankagrawalphd.substack.com/subscribe'
+
+
+def render_discovery(posts):
+    rows = []
+    entries = []
+    for index, (date, path, title, _) in enumerate(posts):
+        slug = Path(path).name
+        topics = TOPICS.get(slug, '')
+        file = ESSAYS / slug / 'index.html'
+        source = file.read_text()
+        page = html.fromstring(source)
+        words = len(' '.join(page.find('.//article').itertext()).split())
+        minutes = max(1, (words + 219) // 220)
+        text = escape(title)
+        rows.append(f'        <li data-topics="{topics}"><a href="{slug}/index.html">{text}</a>'
+                    f'<time datetime="{date:%Y-%m-%d}">{date:%b %-d, %Y}</time></li>')
+        entries.append({'@type': 'ListItem', 'position': index + 1, 'name': title, 'url': SITE + path})
+        meta = f'<p class="essay-meta">{date:%B %-d, %Y} · {minutes} min read</p>'
+        source = re.sub(r'<p class="essay-meta">.*?</p>', meta, source, count=1)
+        schema = json.loads(page.find('.//script').text)
+        schema.update(wordCount=words, timeRequired=f'PT{minutes}M', inLanguage='en')
+        if topics:
+            schema['keywords'] = topics.split()
+        data = json.dumps(schema, ensure_ascii=False, indent=4).replace('<', r'\u003c')
+        source = re.sub(r'<script type="application/ld\+json">.*?</script>',
+                        lambda _: f'<script type="application/ld+json">\n{data}\n    </script>',
+                        source, count=1, flags=re.S)
+
+        def score(i):
+            other = TOPICS.get(Path(posts[i][1]).name, '')
+            return (-len(set(topics.split()) & set(other.split())), abs(index - i))
+
+        def link(i, label=None):
+            target = Path(posts[i][1]).name
+            return f'<a href="../{target}/index.html">{label or escape(posts[i][2])}</a>'
+
+        related = sorted((i for i in range(len(posts)) if i != index), key=score)[:2]
+        recommendations = ''.join(f'<li>{link(i)}</li>' for i in related)
+        nav = []
+        if index + 1 < len(posts):
+            nav.append(link(index + 1, '← older'))
+        nav.append('<a href="../index.html">essay archive</a>')
+        if index:
+            nav.append(link(index - 1, 'newer →'))
+        extra = f'''    <aside class="related">
+        <h2>related essays</h2>
+        <ul>{recommendations}</ul>
+    </aside>'''
+        original = html.tostring(page.xpath('//footer/p')[0], encoding='unicode', with_tail=False)
+        footer = f'''{extra}
+    <footer class="essay-footer">
+        {original}
+        <p><a href="{SUBSCRIBE}">Subscribe on Substack</a> · <a href="../../feed.xml">RSS</a></p>
+        <nav class="pager" aria-label="Essays">{" ".join(nav)}</nav>
+    </footer>'''
+        before = source.split('</article>', 1)[0]
+        file.write_text(before + '</article>\n\n' + footer + '\n</body>\n</html>\n')
+
+    archive = ESSAYS / 'index.html'
+    source = archive.read_text()
+    graph = {'@context': 'https://schema.org', '@type': 'CollectionPage', 'name': 'Essays by Mayank Agrawal',
+             'url': SITE + '/essays/', 'mainEntity': {'@type': 'ItemList', 'itemListElement': entries}}
+    data = json.dumps(graph, ensure_ascii=False, indent=2).replace('<', r'\u003c')
+    head = source.split('    <!-- archive data -->')[0].split('</head>')[0]
+    body = source.split('</head>', 1)[1]
+    before, rest = body.split('<ul', 1)
+    after = rest.split('</ul>', 1)[1]
+    archive.write_text(head + '    <!-- archive data -->\n    <script type="application/ld+json">\n' +
+                       data + '\n    </script>\n</head>' + before + '<ul class="archive-list">\n' +
+                       '\n'.join(rows) + '\n    </ul>' + after)
+
+
 def rebuild():
     posts = []
     for file in ESSAYS.glob('*/index.html'):
@@ -180,20 +268,17 @@ def rebuild():
     ET.SubElement(channel, 'description').text = 'Essays on minds, machines, and markets.'
     ET.SubElement(channel, 'atom:link', {'xmlns:atom': 'http://www.w3.org/2005/Atom',
                   'href': SITE + '/feed.xml', 'rel': 'self', 'type': 'application/rss+xml'})
-    rows = []
-    paths = ['/', '/bio/', '/essays/']
-    for date, path, title, desc in sorted(posts, reverse=True):
+    paths = ['/', '/bio/', '/essays/', '/research/']
+    posts.sort(reverse=True)
+    render_discovery(posts)
+    for date, path, title, desc in posts:
         paths.append(path)
-        rows.append(f'        <li><a href="{path[8:]}index.html">{escape(title)}</a> — <em>{date:%b %-d, %Y}</em></li>')
         item = ET.SubElement(channel, 'item')
         for key, value in [('title', title), ('link', SITE + path), ('guid', SITE + path),
                            ('pubDate', format_datetime(date)), ('description', desc)]:
             ET.SubElement(item, key).text = value
     ET.indent(rss)
     ET.ElementTree(rss).write('feed.xml', encoding='utf-8', xml_declaration=True)
-    archive = ESSAYS / 'index.html'
-    before, after = archive.read_text().split('<ul>', 1)
-    archive.write_text(before + '<ul>\n' + '\n'.join(rows) + '\n    </ul>' + after.split('</ul>', 1)[1])
     sitemap = ET.Element('urlset', xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
     for path in paths:
         ET.SubElement(ET.SubElement(sitemap, 'url'), 'loc').text = SITE + path
