@@ -130,8 +130,8 @@ nav a, #contact a, .resources a, .section-heading > a {
 .home > p:not(.tagline), .interior > p { letter-spacing: -0.02em; }
 
 .headshot {
-    width: 104px;
-    height: 104px;
+    width: 128px;
+    height: 128px;
     border-radius: 50%;
     overflow: hidden;
     margin: 0 auto 16px;

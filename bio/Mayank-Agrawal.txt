@@ -1,11 +1,3 @@
-Mayank Agrawal
-
-Mayank Agrawal is a cognitive scientist and entrepreneur who studies how people make decisions and how machines can help us understand them. He is the co-founder and CEO of Proof of Human (YC S23), where he applies cognitive science to distinguishing humans from AI agents.
-
-His research spans decisions under risk, the origins of boredom and mental fatigue, and the use of machine learning to discover new psychological theories. His work has appeared in Science, Psychological Review, and PNAS.
-
-He earned his PhD in psychology and neuroscience at Princeton, where he worked with Jonathan Cohen, Thomas Griffiths, and Nathaniel Daw. He studied computer science and philosophy at Swarthmore and ran cross country and track & field.
-
-He writes Minds, Machines, and Markets about science, technology, and investing.
+Mayank Agrawal is a cognitive scientist and the co-founder and CEO of Proof of Human (YC S23), which builds technology to distinguish people from AI agents online. His research on decision-making, cognitive fatigue, and machine learning has appeared in Science, PNAS, and Psychological Review. He earned his PhD in psychology and neuroscience at Princeton and studied philosophy and computer science at Swarthmore. He writes about science, technology, and investing in Minds, Machines, and Markets.
 
 https://mayank-agrawal.com/
