@@ -183,10 +183,9 @@ nav a, #contact a, .resources a, .section-heading > a {
     font-weight: 500;
 }
 
-.reports li {
-    position: relative;
-    padding-right: 52px;
-}
+.product-links nav { margin: 16px 0; }
+.reports li { position: relative; }
+.reports li:has(.disc) { padding-right: 52px; }
 
 .disc {
     position: absolute;
@@ -315,7 +314,8 @@ summary:is(:hover, :focus-visible), .inner-nav a:hover {
 
     .home > nav a { justify-content: center; }
     .disc { min-width: 44px; justify-content: end; top: -11px; }
-    .reports li { min-height: 36px; }
+    .reports li:has(.disc) { min-height: 36px; }
+    .product-links nav { margin: 8px 0; gap: 0 14px; }
     .archive-list li:not([hidden]) { grid-template-columns: 1fr; gap: 3px; }
     .authors a { white-space: normal; }
     .pager { gap: 0 8px; }
