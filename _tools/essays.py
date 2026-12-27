@@ -1,0 +1,210 @@
+"""Run from the site root. Without --sync, rebuild local indexes and missing cards."""
+import argparse
+import json
+import re
+import textwrap
+import subprocess
+from functools import lru_cache
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from email.utils import format_datetime, parsedate_to_datetime
+from html import escape
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from lxml import html
+from PIL import Image, ImageDraw, ImageFont
+
+SITE = 'https://mayank-agrawal.com'
+PROFILE = 'https://mindsmachinesmarkets.substack.com'
+POST = 'https://substack.com/@mindsmachinesmarkets/p-'
+ESSAYS = Path('essays')
+# This post already appears under Proof of Human on the homepage.
+SKIP = {'captchas-can-still-detect-ai-agents'}
+
+
+def fetch(url):
+    return subprocess.check_output(['curl', '-fsSL', '--proto', '=https', '--retry', '2',
+                                    '--max-time', '30', url])
+
+
+def load_feed():
+    # The profile discards /feed. Discover the publication it links to.
+    page = html.fromstring(fetch(PROFILE))
+    for link in page.xpath('//a[contains(@href, "utm_campaign=profile_chips")]/@href'):
+        host = urlsplit(link).hostname or ''
+        if re.fullmatch(r'[a-z0-9-]+\.substack\.com', host):
+            feed = fetch('https://' + host + '/feed')
+            if 'Minds, Machines, and Markets' in feed.decode('utf-8'):
+                return feed
+    raise ValueError('Could not identify the publication feed')
+
+
+@lru_cache(maxsize=None)
+def post_link(pub, slug):
+    if not re.fullmatch('[a-z0-9-]+', slug):
+        raise ValueError('Unexpected article slug')
+    post = json.loads(fetch(pub + '/api/v1/posts/' + slug))
+    if post['slug'] != slug:
+        raise ValueError('Unexpected article')
+    return POST + str(int(post['id']))
+
+
+def font(size, bold=False):
+    mac = Path('/System/Library/Fonts/Menlo.ttc')
+    if mac.exists():
+        return ImageFont.truetype(str(mac), size, index=int(bold))
+    return ImageFont.truetype('DejaVuSansMono-Bold.ttf' if bold else 'DejaVuSansMono.ttf', size)
+
+
+def card(title, path):
+    canvas = Image.new('RGB', (1200, 630), 'white')
+    draw = ImageDraw.Draw(canvas)
+    canvas.paste(Image.open('_tools/portrait.jpg'), (845, 145))
+    for size in range(72, 23, -2):
+        face = font(size, True)
+        lines = textwrap.wrap(title, int(760 / face.getlength('M')), break_on_hyphens=False)
+        label = '\n'.join(lines)
+        bounds = draw.multiline_textbbox((0, 0), label, font=face, spacing=12)
+        if bounds[3] - bounds[1] <= 325 and bounds[2] <= 770:
+            break
+    else:
+        raise ValueError('Title needs manual layout: ' + title)
+    y = 313 - (bounds[3] + bounds[1]) // 2
+    draw.multiline_text((68, y), label, font=face, spacing=12, fill='#101010')
+    draw.text((70, 56), 'Mayank Agrawal', font=font(30), fill='#444444')
+    draw.text((70, 540), 'mayank-agrawal.com', font=font(23), fill='#b62220')
+    canvas.save(path, quality=93)
+
+
+def clean_body(raw, pub):
+    body = html.fragment_fromstring(raw, create_parent='article')
+    allowed = set('p a ol ul li br hr strong b i em sup sub h2 h3 h4 blockquote figure img figcaption pre code'.split())
+    for el in list(body.iterdescendants()):
+        if not isinstance(el.tag, str) or el.tag in ('script', 'style', 'button', 'iframe', 'svg', 'form'):
+            el.drop_tree()
+            continue
+        if el.tag not in allowed:
+            el.drop_tag()
+            continue
+        attrs = dict(el.attrib)
+        el.attrib.clear()
+        if el.tag == 'a':
+            url = attrs.get('href', '').strip()
+            if urlsplit(url).scheme in ('https', 'http', 'mailto') or url.startswith('#'):
+                if url.startswith(pub + '/p/'):
+                    url = post_link(pub, urlsplit(url).path.rstrip('/').split('/')[-1])
+                el.set('href', url)
+            else:
+                el.drop_tag()
+        if el.tag == 'img':
+            src = attrs.get('src', '')
+            if not src.startswith('https://substackcdn.com/'):
+                el.drop_tree()
+                continue
+            el.set('src', src)
+            el.set('alt', attrs.get('alt', ''))
+    if not body.text_content().strip():
+        raise ValueError('Empty post')
+    # Escape Liquid delimiters before GitHub Pages builds the site.
+    return html.tostring(body, encoding='unicode').replace('{', '&#123;')
+
+
+def import_new(data):
+    existing = set(SKIP)
+    for file in ESSAYS.glob('*/index.html'):
+        existing.update(html.parse(str(file)).xpath('//footer//a/@data-substack-slug'))
+    pub = ET.fromstring(data).findtext('channel/link', '').rstrip('/')
+    if not re.fullmatch(r'https://[a-z0-9-]+\.substack\.com', pub):
+        raise ValueError('Unexpected publication URL')
+    for item in ET.fromstring(data).findall('channel/item'):
+        source = item.findtext('link', '').strip()
+        slug = source.split('/')[-1]
+        if slug in existing or source != pub + '/p/' + slug or not re.fullmatch('[a-z0-9-]+', slug):
+            continue
+        folder = ESSAYS / slug
+        if folder.exists():
+            continue
+        title = item.findtext('title', '').strip()
+        desc = item.findtext('description') or title
+        date = parsedate_to_datetime(item.findtext('pubDate')).astimezone(timezone.utc)
+        raw = item.findtext('{http://purl.org/rss/1.0/modules/content/}encoded')
+        if not raw or not title:
+            raise ValueError('Missing title or body for ' + source)
+        page = html.parse('_tools/essay.html')
+        url = f'{SITE}/essays/{slug}/'
+        image = url + 'og.jpg'
+        values = {'og:url': url, 'article:published_time': date.isoformat(), 'description': desc}
+        for prefix in ('og:', 'twitter:'):
+            values.update({prefix + 'title': title, prefix + 'description': desc,
+                           prefix + 'image': image, prefix + 'image:alt': title + ' — Mayank Agrawal'})
+        for meta in page.xpath('//meta'):
+            key = meta.get('property') or meta.get('name')
+            if key in values:
+                meta.set('content', values[key])
+        page.find('.//title').text = title + ' — Mayank Agrawal'
+        page.find('.//h1').text = title
+        page.find('.//link[@rel="canonical"]').set('href', url)
+        page.find('.//p[@class="essay-meta"]').text = date.strftime('%B %-d, %Y')
+        original = page.xpath('//footer//a[text()="Read it on Substack"]')[0]
+        original.set('href', post_link(pub, slug))
+        original.set('data-substack-slug', slug)
+        script = page.find('.//script')
+        obj = json.loads(script.text)
+        obj.update(headline=title, url=url, mainEntityOfPage=url, datePublished=date.isoformat(),
+                   image=image, description=desc)
+        script.text = json.dumps(obj, indent=4).replace('<', r'\u003c')
+        article = page.find('.//article')
+        article.getparent().replace(article, html.fromstring(clean_body(raw, pub)))
+        output = html.tostring(page, encoding='unicode', doctype='<!DOCTYPE html>')
+        folder.mkdir()
+        (folder / 'index.html').write_text(output.replace('{%', '&#123;%').replace('{{', '&#123;{'))
+        print('Imported', source)
+
+
+def rebuild():
+    posts = []
+    for file in ESSAYS.glob('*/index.html'):
+        page = html.parse(str(file), parser=html.HTMLParser(encoding='utf-8'))
+        date = datetime.fromisoformat(page.xpath('//meta[@property="article:published_time"]/@content')[0])
+        title = page.find('.//h1').text_content()
+        desc = page.xpath('//meta[@name="description"]/@content')[0]
+        image = file.with_name('og.jpg')
+        if not image.exists():
+            card(title, image)
+        posts.append((date, '/' + str(file.parent) + '/', title, desc))
+    rss = ET.Element('rss', version='2.0')
+    channel = ET.SubElement(rss, 'channel')
+    ET.SubElement(channel, 'title').text = 'Mayank Agrawal — Essays'
+    ET.SubElement(channel, 'link').text = SITE + '/essays/'
+    ET.SubElement(channel, 'description').text = 'Essays on minds, machines, and markets.'
+    ET.SubElement(channel, 'atom:link', {'xmlns:atom': 'http://www.w3.org/2005/Atom',
+                  'href': SITE + '/feed.xml', 'rel': 'self', 'type': 'application/rss+xml'})
+    rows = []
+    paths = ['/', '/bio/', '/essays/']
+    for date, path, title, desc in sorted(posts, reverse=True):
+        paths.append(path)
+        rows.append(f'        <li><a href="{path[8:]}index.html">{escape(title)}</a> — <em>{date:%b %-d, %Y}</em></li>')
+        item = ET.SubElement(channel, 'item')
+        for key, value in [('title', title), ('link', SITE + path), ('guid', SITE + path),
+                           ('pubDate', format_datetime(date)), ('description', desc)]:
+            ET.SubElement(item, key).text = value
+    ET.indent(rss)
+    ET.ElementTree(rss).write('feed.xml', encoding='utf-8', xml_declaration=True)
+    archive = ESSAYS / 'index.html'
+    before, after = archive.read_text().split('<ul>', 1)
+    archive.write_text(before + '<ul>\n' + '\n'.join(rows) + '\n    </ul>' + after.split('</ul>', 1)[1])
+    sitemap = ET.Element('urlset', xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
+    for path in paths:
+        ET.SubElement(ET.SubElement(sitemap, 'url'), 'loc').text = SITE + path
+    ET.indent(sitemap)
+    ET.ElementTree(sitemap).write('sitemap.xml', encoding='utf-8', xml_declaration=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--sync', action='store_true')
+    args = parser.parse_args()
+    if args.sync:
+        import_new(load_feed())
+    rebuild()
