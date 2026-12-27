@@ -208,7 +208,22 @@ RELATED = {
 }
 
 
+ARCHIVE_SUBTITLES = {
+    'taste-and-the-art-of-reframing': 'Cognitive fatigue, hippocampal replay, and the value of rest',
+    'oxford-and-the-philosopher-ceo': 'Kant, Kuhn, and the surprising prevalence of philosophy among business leaders',
+    'the-integrity-crisis-in-online-research': 'Incentive misalignment between researchers and their vendors',
+    'proof-of-human-as-a-research-agenda': 'Alan Turing, David Marr, and the science of human verification',
+    'the-cartel': 'The changing economics of college football across three generations of Mannings',
+}
+
+
 def render_discovery(posts):
+    # Keep the hand-edited homepage and archive subtitles in sync.
+    home = html.fromstring(Path('index.html').read_text())
+    subtitles = ARCHIVE_SUBTITLES | {
+        Path(item.find('a').get('href')).parent.name: item.findtext('span[@class="essay-subtitle"]')
+        for item in home.xpath('//ul[@class="writing"]/li[span[@class="essay-subtitle"]]')
+    }
     by_slug = {Path(post[1]).name: i for i, post in enumerate(posts)}
     rows = []
     entries = []
@@ -221,8 +236,10 @@ def render_discovery(posts):
         words = len(' '.join(page.find('.//article').itertext()).split())
         minutes = max(1, (words + 219) // 220)
         text = escape(title)
+        subtitle = (f'<span class="essay-subtitle">{escape(subtitles[slug])}</span>'
+                    if slug in subtitles else '')
         rows.append(f'        <li data-topics="{topics}"><a href="{slug}/index.html">{text}</a>'
-                    f'<time datetime="{date:%Y-%m-%d}">{date:%b %-d, %Y}</time></li>')
+                    f'<time datetime="{date:%Y-%m-%d}">{date:%b %-d, %Y}</time>{subtitle}</li>')
         entries.append({'@type': 'ListItem', 'position': index + 1, 'name': title, 'url': SITE + path})
         meta = ('<p class="essay-meta"><a href="../../index.html" rel="author">Mayank Agrawal</a> '
                 f'<span><time datetime="{date:%Y-%m-%d}">{date:%B %-d, %Y}</time> · {minutes} min read</span></p>')
