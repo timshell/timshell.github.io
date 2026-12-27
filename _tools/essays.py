@@ -172,14 +172,44 @@ TOPICS = {
     'proof-of-human-as-a-research-agenda': 'ai cognition philosophy',
     'why-i-turned-down-a-tenure-track-professorship': 'personal science',
     'guilty-until-proven-human': 'ai cognition',
-    'three-is-more-than-two': 'markets',
-    'the-cartel': 'markets',
-    'the-most-interesting-fund-in-the-world': 'markets',
+    'three-is-more-than-two': 'markets sports',
+    'the-cartel': 'markets sports',
+    'the-most-interesting-fund-in-the-world': 'markets sports',
 }
 SUBSCRIBE = 'https://mayankagrawalphd.substack.com/subscribe'
 
 
+# Reading order is intentional. New essays use topic and date until curated.
+RELATED = {
+    'taste-and-the-art-of-reframing': (
+        'lets-talk-about-taste', 'why-i-turned-down-a-tenure-track-professorship'),
+    'lets-talk-about-taste': (
+        'taste-and-the-art-of-reframing', 'proof-of-human-as-a-research-agenda'),
+    'silicon-valley-is-not-ambitious-enough': (
+        'why-i-turned-down-a-tenure-track-professorship', 'omaha-as-judgment-day-for-agi'),
+    'oxford-and-the-philosopher-ceo': (
+        'why-i-turned-down-a-tenure-track-professorship', 'silicon-valley-is-not-ambitious-enough'),
+    'the-integrity-crisis-in-online-research': (
+        'guilty-until-proven-human', 'proof-of-human-as-a-research-agenda'),
+    'omaha-as-judgment-day-for-agi': (
+        'silicon-valley-is-not-ambitious-enough', 'the-most-interesting-fund-in-the-world'),
+    'proof-of-human-as-a-research-agenda': (
+        'guilty-until-proven-human', 'lets-talk-about-taste'),
+    'why-i-turned-down-a-tenure-track-professorship': (
+        'silicon-valley-is-not-ambitious-enough', 'oxford-and-the-philosopher-ceo'),
+    'guilty-until-proven-human': (
+        'proof-of-human-as-a-research-agenda', 'the-integrity-crisis-in-online-research'),
+    'three-is-more-than-two': (
+        'the-cartel', 'the-most-interesting-fund-in-the-world'),
+    'the-cartel': (
+        'three-is-more-than-two', 'the-most-interesting-fund-in-the-world'),
+    'the-most-interesting-fund-in-the-world': (
+        'three-is-more-than-two', 'omaha-as-judgment-day-for-agi'),
+}
+
+
 def render_discovery(posts):
+    by_slug = {Path(post[1]).name: i for i, post in enumerate(posts)}
     rows = []
     entries = []
     for index, (date, path, title, _) in enumerate(posts):
@@ -214,7 +244,10 @@ def render_discovery(posts):
             target = Path(posts[i][1]).name
             return f'<a href="../{target}/index.html">{label or escape(posts[i][2])}</a>'
 
-        related = sorted((i for i in range(len(posts)) if i != index), key=score)[:2]
+        if slug in RELATED:
+            related = [by_slug[target] for target in RELATED[slug]]
+        else:
+            related = sorted((i for i in range(len(posts)) if i != index), key=score)[:2]
         recommendations = ''.join(f'<li>{link(i)}</li>' for i in related)
         nav = []
         if index + 1 < len(posts):

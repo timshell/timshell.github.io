@@ -215,6 +215,8 @@ nav a, #contact a, .resources a, .section-heading > a {
 .papers details[open] summary { margin-bottom: 6px; }
 
 /* Archive */
+.archive-intro { margin-bottom: 20px; }
+
 .filters:not([hidden]) {
     gap: 0 16px;
     margin-bottom: 12px;

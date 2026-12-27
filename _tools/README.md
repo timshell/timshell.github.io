@@ -11,5 +11,5 @@ New imports reference Substack CDN images. Check for truncated text, embeds, foo
 
 The rebuild also updates reading times (220 words per minute), related links,
 chronological navigation, and archive filters. Add new slugs to TOPICS in
-essays.py to classify them. Posts without tags appear under all. Edit the
+essays.py to classify them. Posts without tags appear under all. Set two slugs in RELATED to curate recommendations in display order. Posts without an entry use topic overlap and publication date. Edit the
 essay body inside the article element. The generated navigation follows it.
