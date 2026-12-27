@@ -325,8 +325,9 @@ summary:is(:hover, :focus-visible), .inner-nav a:hover {
 
     .home > nav a { justify-content: center; }
     .disc { min-width: 44px; justify-content: end; top: -11px; }
-    .reports li:has(.disc) { min-height: 24px; }
-    .product-links nav { margin: 8px 0; gap: 0 10px; justify-content: space-between; }
+    /* Keep adjacent 44px HN tap targets separate, even for single-line titles. */
+    .reports li:has(.disc) { min-height: calc(44px - var(--row)); }
+    .product-links nav { margin: 8px 0 12px; gap: 0 10px; justify-content: space-between; }
     #contact { display: grid; grid-template-columns: repeat(3, 1fr); }
     #contact a { justify-content: center; }
     .archive-list li:not([hidden]) { grid-template-columns: 1fr; gap: 3px; }
