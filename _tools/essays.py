@@ -91,9 +91,11 @@ def clean_body(raw, pub):
         el.attrib.clear()
         if el.tag == 'a':
             url = attrs.get('href', '').strip()
-            if urlsplit(url).scheme in ('https', 'http', 'mailto') or url.startswith('#'):
-                if url.startswith(pub + '/p/'):
-                    url = post_link(pub, urlsplit(url).path.rstrip('/').split('/')[-1])
+            parsed = urlsplit(url)
+            if parsed.scheme in ('https', 'http', 'mailto') or url.startswith('#'):
+                post = re.fullmatch(r'/p/([a-z0-9-]+)/?', parsed.path)
+                if post and url.startswith(pub + '/') and not parsed.fragment:
+                    url = post_link(pub, post[1])
                 el.set('href', url)
             else:
                 el.drop_tag()
@@ -210,41 +212,69 @@ RELATED = {
 
 ARCHIVE_SUBTITLES = {
     'taste-and-the-art-of-reframing': 'Cognitive fatigue, hippocampal replay, and the value of rest',
-    'oxford-and-the-philosopher-ceo': 'Kant, Kuhn, and the surprising prevalence of philosophy among business leaders',
-    'the-integrity-crisis-in-online-research': 'Incentive misalignment between researchers and their vendors',
+    'oxford-and-the-philosopher-ceo': 'The surprising practicality of a philosophy degree',
+    'the-integrity-crisis-in-online-research': 'The economics of willful ignorance',
     'proof-of-human-as-a-research-agenda': 'Alan Turing, David Marr, and the science of human verification',
     'the-cartel': 'The changing economics of college football across three generations of Mannings',
 }
 
 
-def render_discovery(posts):
-    # Keep the hand-edited homepage and archive subtitles in sync.
+def essay_subtitles():
     home = html.fromstring(Path('index.html').read_text())
-    subtitles = ARCHIVE_SUBTITLES | {
-        Path(item.find('a').get('href')).parent.name: item.findtext('span[@class="essay-subtitle"]')
-        for item in home.xpath('//ul[@class="writing"]/li[span[@class="essay-subtitle"]]')
+    return ARCHIVE_SUBTITLES | {
+        Path(link.get('href')).parent.name: link.findtext('span[@class="essay-subtitle"]')
+        for link in home.xpath('//ul[@class="writing"]/li/a[span[@class="essay-subtitle"]]')
     }
+
+
+def localize_essay_links(source, destinations):
+    # Only rewrite article anchors. Keep the original HTML and the Substack footer intact.
+    before, marker, rest = source.partition('<article>')
+    body, end, after = rest.partition('</article>')
+    if not marker or not end:
+        raise ValueError('Missing essay body')
+
+    def replace_link(match):
+        url = urlsplit(match['url'])
+        if url.scheme not in ('http', 'https') or url.fragment:
+            return match[0]
+        target = destinations.get((url.hostname, url.path.rstrip('/')))
+        if not target:
+            return match[0]
+        return match['prefix'] + target + match['quote']
+
+    body = re.sub(r"""(?P<prefix><a\b[^>]*?\shref=(?P<quote>["']))(?P<url>[^"']+)(?P=quote)""",
+                  replace_link, body)
+    return before + marker + body + end + after
+
+
+def render_discovery(posts, destinations):
     by_slug = {Path(post[1]).name: i for i, post in enumerate(posts)}
     rows = []
     entries = []
-    for index, (date, path, title, _) in enumerate(posts):
+    for index, (date, path, title, desc) in enumerate(posts):
         slug = Path(path).name
         topics = TOPICS.get(slug, '')
         file = ESSAYS / slug / 'index.html'
-        source = file.read_text()
+        source = localize_essay_links(file.read_text(), destinations)
         page = html.fromstring(source)
         words = len(' '.join(page.find('.//article').itertext()).split())
         minutes = max(1, (words + 219) // 220)
         text = escape(title)
-        subtitle = (f'<span class="essay-subtitle">{escape(subtitles[slug])}</span>'
-                    if slug in subtitles else '')
-        rows.append(f'        <li data-topics="{topics}"><a href="{slug}/index.html">{text}</a>'
-                    f'<time datetime="{date:%Y-%m-%d}">{date:%b %-d, %Y}</time>{subtitle}</li>')
+        subtitle = escape(desc)
+        rows.append(f'        <li data-topics="{topics}">'
+                    f'<time datetime="{date:%Y-%m-%d}">{date:%b %-d, %Y}</time>'
+                    f'<a href="{slug}/index.html">{text}<span class="essay-subtitle">{subtitle}</span></a></li>')
         entries.append({'@type': 'ListItem', 'position': index + 1, 'name': title, 'url': SITE + path})
         meta = ('<p class="essay-meta"><a href="../../index.html" rel="author">Mayank Agrawal</a> '
                 f'<span><time datetime="{date:%Y-%m-%d}">{date:%B %-d, %Y}</time> · {minutes} min read</span></p>')
-        source = re.sub(r'<p class="essay-meta">.*?</p>', meta, source, count=1)
+        header = f'<p class="essay-subtitle">{subtitle}</p>\n    {meta}'
+        source = re.sub(r'(<p class="essay-subtitle">.*?</p>\s*)?<p class="essay-meta">.*?</p>',
+                        lambda _: header, source, count=1)
+        source = re.sub(r'(<meta (?:name|property)="(?:og:|twitter:)?description" content=")[^"]*"',
+                        lambda m: m[1] + subtitle + '"', source)
         schema = json.loads(page.find('.//script').text)
+        schema['description'] = desc
         schema.update(wordCount=words, timeRequired=f'PT{minutes}M', inLanguage='en')
         if topics:
             schema['keywords'] = topics.split()
@@ -301,12 +331,20 @@ def render_discovery(posts):
 
 
 def rebuild():
+    subtitles = essay_subtitles()
+    destinations = {}
     posts = []
     for file in ESSAYS.glob('*/index.html'):
         page = html.parse(str(file), parser=html.HTMLParser(encoding='utf-8'))
+        for original in page.xpath('//footer//a[@data-substack-slug]'):
+            target = f'../{file.parent.name}/index.html'
+            post = urlsplit(original.get('href'))
+            destinations[post.hostname, post.path.rstrip('/')] = target
+            for publication in (PROFILE, SUBSCRIBE):
+                destinations[urlsplit(publication).hostname, '/p/' + original.get('data-substack-slug')] = target
         date = datetime.fromisoformat(page.xpath('//meta[@property="article:published_time"]/@content')[0])
         title = page.find('.//h1').text_content()
-        desc = page.xpath('//meta[@name="description"]/@content')[0]
+        desc = subtitles.get(file.parent.name) or page.xpath('//meta[@name="description"]/@content')[0]
         image = file.with_name('og.jpg')
         if not image.exists():
             card(title, image)
@@ -320,7 +358,7 @@ def rebuild():
                   'href': SITE + '/feed.xml', 'rel': 'self', 'type': 'application/rss+xml'})
     paths = ['/', '/bio/', '/essays/', '/research/']
     posts.sort(reverse=True)
-    render_discovery(posts)
+    render_discovery(posts, destinations)
     for date, path, title, desc in posts:
         paths.append(path)
         item = ET.SubElement(channel, 'item')

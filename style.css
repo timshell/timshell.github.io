@@ -188,9 +188,11 @@ nav a, #contact a, .resources a, .section-heading > a {
 }
 
 .writing li + li { margin-top: 14px; }
+.writing li > a, .archive-list li > a { display: block; }
+a:is(:hover, :focus-visible) .essay-subtitle { color: inherit; }
 .essay-subtitle {
     display: block;
-    grid-column: 1 / -1;
+    font-weight: 400;
     margin-top: 2px;
     text-wrap: pretty;
 }
@@ -219,7 +221,7 @@ nav a, #contact a, .resources a, .section-heading > a {
 .authors { margin-top: 2px; text-wrap: wrap; }
 .authors a { white-space: nowrap; }
 .publication-meta em { color: #444; }
-.publication-meta a { margin-left: 10px; }
+.publication-meta a { margin-left: 10px; white-space: nowrap; }
 .papers details[open] summary { margin-bottom: 6px; }
 
 /* Archive */
@@ -246,13 +248,11 @@ nav a, #contact a, .resources a, .section-heading > a {
 }
 
 .archive-list li:not([hidden]) {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: baseline;
-    column-gap: 20px;
+    display: flow-root;
     padding: 14px 0;
 }
 
+.archive-list time { float: right; margin-left: 20px; }
 .archive-list li:not([hidden]) ~ li { border-top: 1px solid var(--line); }
 .archive-list + .resources { margin-top: 12px; }
 
@@ -265,6 +265,13 @@ nav a, #contact a, .resources a, .section-heading > a {
 }
 
 /* Reading pages keep serif prose and share the site's navigation and labels. */
+.essay-page > .essay-subtitle {
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 1.45;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+}
 .essay-meta { margin: 10px 0 24px; }
 .essay-meta a { font-weight: 500; color: var(--ink); text-decoration: none; }
 .essay-meta span::before { content: " · "; }
@@ -340,9 +347,9 @@ summary:is(:hover, :focus-visible), .inner-nav a:hover {
     .product-links nav { margin: 8px 0 12px; gap: 0 10px; justify-content: space-between; }
     #contact { display: grid; grid-template-columns: repeat(3, 1fr); }
     #contact a { justify-content: center; }
-    .archive-list li:not([hidden]) { grid-template-columns: 1fr; gap: 3px; }
+    .archive-list li:not([hidden]) { display: flex; flex-direction: column; gap: 3px; }
     .archive-list .essay-subtitle { margin-top: 0; }
-    .archive-list time { order: 1; }
+    .archive-list time { order: 1; margin-left: 0; }
     .authors a { white-space: normal; }
     .pager { gap: 0 8px; }
     .essay-page h1 { font-size: 22px; }
