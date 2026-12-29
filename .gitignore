@@ -1,0 +1,6 @@
+# Keep private CV and resume files out of GitHub Pages.
+*[Cc][Vv]*.[pP][dD][fF]
+*[Cc][Vv]*.tex
+*[Rr]esume*.pdf
+*[Rr]esume*.tex
+/index2.html

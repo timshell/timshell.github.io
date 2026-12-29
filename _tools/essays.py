@@ -150,7 +150,7 @@ def import_new(data):
         original = page.xpath('//footer//a[text()="Read it on Substack"]')[0]
         original.set('href', post_link(pub, slug))
         original.set('data-substack-slug', slug)
-        script = page.find('.//script')
+        script = page.find('.//script[@type="application/ld+json"]')
         obj = json.loads(script.text)
         obj.update(headline=title, url=url, mainEntityOfPage=url, datePublished=date.isoformat(),
                    image=image, description=desc)
@@ -273,7 +273,7 @@ def render_discovery(posts, destinations):
                         lambda _: header, source, count=1)
         source = re.sub(r'(<meta (?:name|property)="(?:og:|twitter:)?description" content=")[^"]*"',
                         lambda m: m[1] + subtitle + '"', source)
-        schema = json.loads(page.find('.//script').text)
+        schema = json.loads(page.find('.//script[@type="application/ld+json"]').text)
         schema['description'] = desc
         schema.update(wordCount=words, timeRequired=f'PT{minutes}M', inLanguage='en')
         if topics:
